@@ -1,1 +1,5 @@
-
+{
+  "appId": "com.kocilka.app",
+  "appName": "Kocilka",
+  "webDir": "www"
+}
