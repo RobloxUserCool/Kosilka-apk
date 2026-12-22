@@ -30,26 +30,55 @@ canvas{position:fixed;inset:0;display:block;touch-action:none}
 #shop .act{padding:8px 12px;border-radius:10px;border:none;background:#5d646e;color:#fff;font-weight:700;white-space:nowrap;cursor:pointer}
 #shop .act.sel{background:#3f8f57}
 #shop .act:disabled{opacity:.45;cursor:default}
+
+/* нажатия: без синей подсветки браузера, плавное уменьшение при касании */
+button, .act, #shopBtn, #mowBtn, #resetBtn {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none; user-select: none;
+  touch-action: manipulation;
+  outline: none;
+  transition: transform .14s cubic-bezier(.2,.8,.2,1), filter .14s ease, box-shadow .14s ease;
+}
+button:focus, button:focus-visible { outline: none; }
+button:active, .act:active, #shopBtn:active, #mowBtn:active, #resetBtn:active {
+  transform: scale(.94);
+  filter: brightness(1.12);
+}
 </style>
 </head>
 <body>
 <div id="joy"><div id="knob"></div></div>
 <div id="mow">КОСИТЬ</div>
 <div id="fps">-- FPS</div>
+<div id="trial" style="display:none;position:fixed;top:calc(env(safe-area-inset-top,0px) + 84px);left:50%;transform:translateX(-50%);padding:4px 14px;border-radius:14px;background:rgba(10,20,10,.5);border:1px solid rgba(255,210,122,.45);color:#ffd27a;font-family:'Orbitron','Segoe UI',system-ui,sans-serif;font-weight:600;font-size:12px;letter-spacing:1px;white-space:nowrap"></div>
 <div id="grass">Скошено травинок: 0</div>
 
 <button id="shopBtn" aria-label="Магазин"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1 12H6L5 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg></button>
+<button id="resetBtn" style="position:fixed;z-index:9999;pointer-events:auto;padding:7px 12px;border-radius:14px;background:rgba(10,20,10,.55);border:1px solid rgba(255,120,120,.5);color:#ff9a9a;font-family:'Orbitron','Segoe UI',system-ui,sans-serif;font-size:11px;font-weight:600;letter-spacing:1px;cursor:pointer;touch-action:manipulation">СБРОС</button>
+<div id="resetModal" style="display:none;position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.55);align-items:center;justify-content:center;padding:20px">
+  <div style="background:rgba(16,24,16,.96);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:20px;max-width:320px;color:#e8f5e8;font-family:'Segoe UI',system-ui,sans-serif;text-align:center">
+    <div style="font-size:16px;font-weight:600;margin-bottom:8px">Сбросить всё?</div>
+    <div style="font-size:13px;opacity:.8;margin-bottom:16px">Монеты, покупки и выкошенная трава пропадут.</div>
+    <div style="display:flex;gap:10px;justify-content:center">
+      <button id="resetNo" style="padding:9px 16px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#e8f5e8;font-size:14px;cursor:pointer">Отмена</button>
+      <button id="resetYes" style="padding:9px 16px;border-radius:12px;border:1px solid rgba(255,120,120,.6);background:rgba(200,60,60,.35);color:#ffd0d0;font-size:14px;font-weight:600;cursor:pointer">Сбросить</button>
+    </div>
+  </div>
+</div>
 <div id="shop" class="hidden"><div class="panel">
   <div class="head"><span>МАГАЗИН</span><button class="close" id="shopClose" aria-label="Закрыть">×</button></div>
   <div class="bal">Травинок на счёте: <b id="bal">0</b></div>
-  <div class="row" id="rowMower"><div><div class="t">Косилка</div><small>Стандартный инструмент</small></div><button class="act" id="actMower">Выбрать</button></div>
-  <div class="row" id="rowFlame"><div><div class="t">Огнемёт</div><small>Выжигает траву впереди</small></div><button class="act" id="actFlame">Купить</button></div>
+  <div class="row" id="rowMower"><div><div class="t">Косилка</div><small>Стандартный инструмент</small></div><div style="display:flex;gap:6px"><button class="act" id="actMowerInfo">Характеристики</button><button class="act" id="actMower">Выбрать</button></div></div>
+  <div class="row" id="rowLine" style="display:none"><div><div class="t">Большая леска</div><small id="lineInfo">Ширина среза: обычная</small></div><button class="act" id="actLineBuy">Купить · 15 000</button></div>
+  <div class="row" id="rowFlame"><div><div class="t">Огнемёт</div><small>Выжигает траву впереди</small></div><button class="act" id="actFlame">Купить</button><button class="act" id="trialFlame">30 с</button></div>
+  <div class="row" id="rowScythe"><div><div class="t">Коса</div><small>Широкий взмах, скашивает большой участок</small></div><button class="act" id="actScythe">Купить</button><button class="act" id="trialScythe">30 с</button></div>
+  <div class="row" id="rowGrenade"><div><div class="t">Граната</div><small id="grenCount">В запасе: 0</small></div><div style="display:flex;gap:6px"><button class="act" id="actGrenadeBuy">Купить</button><button class="act" id="actGrenadeSel">Выбрать</button></div></div>
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 // ================= РЕНДЕР И СЦЕНА =================
-const renderer = new THREE.WebGLRenderer({antialias:true});
-renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.25));
+const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));
 renderer.setSize(innerWidth,innerHeight);
 document.body.prepend(renderer.domElement);
 
@@ -88,7 +117,7 @@ const skyMat=new THREE.ShaderMaterial({
     }
     float fbm(vec2 p){
       float v=0.0, a=0.5;
-      for(int i=0;i<4;i++){ v+=a*noise(p); p=p*2.03+vec2(17.1,9.2); a*=0.5; }
+      for(int i=0;i<3;i++){ v+=a*noise(p); p=p*2.03+vec2(17.1,9.2); a*=0.5; }
       return v;
     }
     void main(){
@@ -156,7 +185,7 @@ const timeU = {value:0};
 
 // ================= ТРАВИНКА =================
 function makeBladeGeo(){
-  const g = new THREE.PlaneGeometry(1,1,1,1).toNonIndexed();
+  const g = new THREE.PlaneGeometry(1,1,1,1);
   g.translate(0,0.5,0);
   const p = g.attributes.position;
   const cols = new Float32Array(p.count*3);
@@ -206,7 +235,7 @@ farMat.onBeforeCompile = sh=>{
   );
 };
 const CH = 10;
-const DENS = 800;
+const DENS = 640;
 const PER = CH*CH*DENS;
 const LOAD = 1;
 const KEEP = 2;
@@ -244,6 +273,7 @@ function createChunkData(cx,cz,dens=DENS){
 }
 
 function writeBlade(d,i,mesh){
+  if(!mesh) return;   // чанк уже выгружен: меша нет, писать некуда
   const h = d.cut[i] ? 0.08 : (d.burnt[i] ? 0.13 : d.tall[i]);
   tmpQ.setFromAxisAngle(UP,d.rot[i]);
   tmpQ2.setFromAxisAngle(XAX,d.tilt[i]);
@@ -318,6 +348,7 @@ function* fillChunk(d){
     writeBlade(d,i,d.mesh);
     if((i&4095)===4095){ yield; if(d.dead) return; }
   }
+  if(d.dead || !d.mesh) return;   // чанк выгружен во время сборки
   d.mesh.instanceMatrix.updateRange.offset=0; d.mesh.instanceMatrix.updateRange.count=-1;
   d.mesh.instanceColor.updateRange.offset=0;  d.mesh.instanceColor.updateRange.count=-1;
   d.mesh.instanceMatrix.needsUpdate=true;
@@ -411,9 +442,30 @@ function updateFar(pcx,pcz){
 
 // ================= ЧАСТИЦЫ =================
 const MAXP = 300;
+// Обломки травинок: тонкие заострённые листочки с лёгким изгибом, как срезанные стебли
+function makeClipGeo(){
+  const SEG=4, W=0.02, H=0.14;
+  const pos=[], idx=[];
+  for(let i=0;i<=SEG;i++){
+    const t=i/SEG;
+    const w=W*(1-t*0.85)*(i===SEG?0.3:1);
+    const y=t*H, z=0.25*H*t*t;
+    pos.push(-w,y,z, w,y,z);
+  }
+  for(let i=0;i<SEG;i++){
+    const a=i*2, b=a+1, c=a+2, d=a+3;
+    idx.push(a,b,c, b,d,c);
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setIndex(idx);
+  g.translate(0,-H/2,0);
+  g.computeVertexNormals();
+  return g;
+}
 const parts = new THREE.InstancedMesh(
-  new THREE.BoxGeometry(0.04,0.14,0.01),
-  new THREE.MeshLambertMaterial({color:0xffffff}),
+  makeClipGeo(),
+  new THREE.MeshLambertMaterial({color:0xffffff,side:THREE.DoubleSide}),
   MAXP
 );
 parts.frustumCulled = false;
@@ -665,8 +717,8 @@ function adaptRes(dt){
   if(fpsAcc<0.8) return;
   const fps=fpsN/fpsAcc; fpsAcc=0; fpsN=0;
   let next=resPR;
-  if(fps<48 && resPR>0.75) next=Math.max(0.75,resPR-0.1);
-  else if(fps>58 && resPR<1.25) next=Math.min(1.25,resPR+0.05);
+  if(fps<44 && resPR>0.75) next=Math.max(0.75,resPR-0.1);
+  else if(fps>56 && resPR<1.5) next=Math.min(1.5,resPR+0.05);
   if(next!==resPR){
     resPR=next;
     renderer.setPixelRatio(resPR);
@@ -676,7 +728,8 @@ function adaptRes(dt){
 
 // ================= ИНСТРУМЕНТЫ =================
 let tool='mower', coins=0;
-const owned={mower:true, flame:false};
+const owned={mower:true, flame:false, scythe:false};
+const PRICE_SCYTHE=20000;
 const flameGroup=new THREE.Group();
 flameGroup.visible=false;
 flameGroup.position.set(0,1.15,0);
@@ -718,6 +771,41 @@ fmesh(new THREE.BoxGeometry(0.05,0.12,0.06),fBlack,0,1.08,0.52);
 let triggerMesh=fmesh(new THREE.BoxGeometry(0.014,0.05,0.02),fBlack,0,1.1,0.2);
 
 
+// ---- коса: шарнир в руках, ясеневый снат с рукоятями и широкое изогнутое лезвие ----
+const scytheArm = new THREE.Group();          // шарнир в руках: поворачивается за взглядом и махает
+scytheArm.position.set(0,1.25,0.05);
+scytheArm.visible = false;
+player.add(scytheArm);
+let scytheSwing = 0;                          // текущий угол взмаха (вправо от игрока)
+let scytheSwingT = -1;                        // время текущего взмаха, -1 когда коса в покое
+let scytheCool = 0;
+let scytheHit = false;                        // срез в текущем взмахе уже сделан                           // пауза после взмаха: спам и удержание не ускоряют ритм
+const snathM = new THREE.MeshStandardMaterial({color:0xc9a46a,roughness:0.6,metalness:0});
+const gripM  = new THREE.MeshStandardMaterial({color:0x3b2a1a,roughness:0.8,metalness:0});
+// снат: от рук вперёд и вниз, к лезвию
+tube(new THREE.Vector3(0,0,0),          new THREE.Vector3(0,0,1.35),     0.02,  snathM, scytheArm);
+// рукоять у рук
+tube(new THREE.Vector3(0,-0.02,-0.05),  new THREE.Vector3(0,0.02,0.1),   0.024, gripM, scytheArm);
+// лезвие: плоская изогнутая полоса с острым концом, лежит почти горизонтально у конца снята
+const scytheBladeShape = (()=>{
+  const sh = new THREE.Shape();
+  sh.moveTo(0,0.02);
+  sh.bezierCurveTo(0.25,0.035, 0.55,0.0, 0.7,-0.13);
+  sh.bezierCurveTo(0.76,-0.2, 0.8,-0.25, 0.86,-0.3);      // острие
+  sh.bezierCurveTo(0.7,-0.2, 0.5,-0.1, 0.25,-0.065);
+  sh.bezierCurveTo(0.12,-0.055, 0.04,-0.05, 0,-0.04);
+  sh.closePath();
+  return sh;
+})();
+const scytheBladeGeo = (()=>{
+  const g = new THREE.ExtrudeGeometry(scytheBladeShape,{depth:0.008,bevelEnabled:false});
+  g.rotateX(-Math.PI/2);    // контур ложится в горизонталь, острие смотрит вперёд
+  g.translate(0,-0.004,0);
+  return g;
+})();
+part(scytheBladeGeo, steel, 0,0,1.4, scytheArm);
+part(new THREE.CylinderGeometry(0.02,0.02,0.02,12), darkSteel, 0,0,1.4, scytheArm);   // заклёпка у пятки
+
 // ---- поджог травы: трава загорается, чернеет и остаётся сухой и обгорелой ----
 const burning=new Map();   // ключ -> {d,i,t}
 const BURN_T=1.1;          // сколько секунд горит одна травинка
@@ -754,7 +842,7 @@ function updateBurning(dt){
   };
   for(const [key,e] of burning){
     const d=e.d, i=e.i;
-    if(d.dead){ burning.delete(key); continue; }
+    if(d.dead || !d.mesh){ burning.delete(key); continue; }
     e.t+=dt;
     const k=e.t/BURN_T;
     if(k>=1){
@@ -763,7 +851,7 @@ function updateBurning(dt){
       cutTotal++; coins++;
       if(d.ready){ writeBlade(d,i,d.mesh); mark(d,i); }
     } else {
-      if(d.ready){
+      if(d.ready && d.mesh){
         tmpC.setRGB(d.col[i*3]*(1-k)+0.04*k, d.col[i*3+1]*(1-k)+0.03*k, d.col[i*3+2]*(1-k)+0.02*k);
         d.mesh.setColorAt(i,tmpC);
         mark(d,i);
@@ -778,6 +866,7 @@ function updateBurning(dt){
     }
   }
   for(const [d,r] of ranges){
+    if(!d.mesh) continue;
     const im=d.mesh.instanceMatrix, ic=d.mesh.instanceColor;
     im.updateRange.offset=r.lo*16; im.updateRange.count=(r.hi-r.lo+1)*16; im.needsUpdate=true;
     ic.updateRange.offset=r.lo*3;  ic.updateRange.count=(r.hi-r.lo+1)*3;  ic.needsUpdate=true;
@@ -884,42 +973,230 @@ function updateFire(dt){
   smokeMesh.instanceMatrix.needsUpdate=true; smokeMesh.instanceColor.needsUpdate=true;
 }
 
+// ================= ГРАНАТА =================
+// ---- гранаты и вспышки: геометрия создаётся один раз и переиспользуется ----
+const grenBodyM  = new THREE.MeshStandardMaterial({color:0x3d4f2c,roughness:0.62,metalness:0.18});
+const grenCapM   = new THREE.MeshStandardMaterial({color:0x8a9099,roughness:0.3,metalness:0.85});
+const grenLeverM = new THREE.MeshStandardMaterial({color:0x6c7178,roughness:0.35,metalness:0.8});
+// корпус «ананас»: овал с рёбрами насечки по окружности
+const grenBodyGeo = (()=>{
+  const pts=[];
+  const M=40;
+  for(let i=0;i<=M;i++){
+    const t=i/M;
+    pts.push(new THREE.Vector2(0.036*Math.pow(Math.sin(Math.PI*t),0.7)+0.0001, -0.05+t*0.1));
+  }
+  const g=new THREE.LatheGeometry(pts,56);
+  const pos=g.attributes.position;
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i), z=pos.getZ(i);
+    const a=Math.atan2(z,x);
+    const k=1+0.09*Math.pow(Math.abs(Math.sin(a*12)),2.5);
+    pos.setX(i,x*k); pos.setZ(i,z*k);
+  }
+  g.computeVertexNormals();
+  return g;
+})();
+const grenCapGeo   = new THREE.LatheGeometry([
+  new THREE.Vector2(0.0001,0.046), new THREE.Vector2(0.026,0.05),
+  new THREE.Vector2(0.028,0.068), new THREE.Vector2(0.02,0.078), new THREE.Vector2(0.0001,0.08)
+], 24);
+const grenLeverGeo = new THREE.BoxGeometry(0.012,0.09,0.005);
+const grenPinGeo   = new THREE.CylinderGeometry(0.0016,0.0016,0.06,6);
+const grenRingGeo  = new THREE.TorusGeometry(0.016,0.0025,6,18);
+const flashGeo = new THREE.SphereGeometry(1,20,14);
+const ringGeo  = new THREE.RingGeometry(0.85,1,40);
+
+function buildGrenade(){
+  const g=new THREE.Group();
+  g.add(new THREE.Mesh(grenBodyGeo, grenBodyM));
+  g.add(new THREE.Mesh(grenCapGeo, grenCapM));
+  const lever=new THREE.Mesh(grenLeverGeo, grenLeverM);      // спусковой рычаг
+  lever.position.set(0.026,0.035,0); lever.rotation.z=-0.1; g.add(lever);
+  const pin=new THREE.Mesh(grenPinGeo, grenCapM);            // предохранительная чека
+  pin.position.set(0,0.072,0); pin.rotation.z=Math.PI/2; g.add(pin);
+  const ring=new THREE.Mesh(grenRingGeo, grenCapM);          // кольцо чеки
+  ring.position.set(-0.03,0.068,0); ring.rotation.y=Math.PI/2; g.add(ring);
+  return g;
+}
+const grenHand = buildGrenade();                          // граната в руке
+grenHand.position.set(0.13,1.02,0.42);
+grenHand.visible = false;
+player.add(grenHand);
+const grenadesFlying = [];
+const fireSrc = [];                                       // очаги огня на земле после взрыва
+function emitFire(x,z,n,spread,rise){
+  for(let i=0;i<n;i++){
+    const p=fireP[fireIdx]; fireIdx=(fireIdx+1)%FIRE_N;
+    const a=Math.random()*Math.PI*2, r=Math.random()*spread;
+    p.alive=true; p.life=p.max=0.7+Math.random()*0.5;
+    p.x=x+Math.cos(a)*r; p.y=0.05; p.z=z+Math.sin(a)*r;
+    p.vx=(Math.random()-0.5)*1.2; p.vz=(Math.random()-0.5)*1.2;
+    p.vy=rise*(0.6+Math.random()*0.6);
+    p.size=0.45+Math.random()*0.35;
+  }
+}                                // брошенные гранаты
+const flashes = [];                                       // вспышки и ударные волны
+let shake = 0;                                            // тряска камеры
+let cutsFrame = 0, cutLoad = 0;                           // срезов за кадр и сглаженная нагрузка на мотор
+
+function spawnSpark(x,y,z,vx,vy,vz){
+  const p=fireP[fireIdx]; fireIdx=(fireIdx+1)%FIRE_N;
+  p.alive=true; p.life=p.max=0.5+Math.random()*0.5;
+  p.x=x; p.y=y; p.z=z; p.vx=vx; p.vy=vy; p.vz=vz;
+  p.size=0.07+Math.random()*0.06;
+}
+
+// Очистка травы без монет и без клочков: всё в радиусе R срезается до пня
+function clearGrass(cx0,cz0,R){
+  const R2=R*R;
+  for(const d of world.values()){
+    if(!d.ready || !d.mesh) continue;
+    const minX=d.cx*CH, minZ=d.cz*CH;
+    if(cx0+R<minX||cx0-R>minX+CH||cz0+R<minZ||cz0-R>minZ+CH) continue;
+    const xa=Math.max(0,Math.floor(cx0-R-minX)), xb=Math.min(CH-1,Math.floor(cx0+R-minX));
+    const za=Math.max(0,Math.floor(cz0-R-minZ)), zb=Math.min(CH-1,Math.floor(cz0+R-minZ));
+    let lo=Infinity, hi=-1;
+    for(let zc=za;zc<=zb;zc++){
+      for(let xc=xa;xc<=xb;xc++){
+        const start=(zc*CH+xc)*DENS, end=start+DENS;
+        for(let i=start;i<end;i++){
+          if(d.cut[i]||d.burnt[i]) continue;
+          const dx=d.x[i]-cx0, dz=d.z[i]-cz0;
+          if(dx*dx+dz*dz>R2) continue;
+          d.cut[i]=1; cutTotal++; d.bits[i>>3]|=(1<<(i&7));
+          writeBlade(d,i,d.mesh);
+          if(i<lo) lo=i;
+          if(i>hi) hi=i;
+        }
+      }
+    }
+    if(hi>=0 && d.mesh){
+      const im=d.mesh.instanceMatrix, ic=d.mesh.instanceColor;
+      im.updateRange.offset=lo*16; im.updateRange.count=(hi-lo+1)*16; im.needsUpdate=true;
+      ic.updateRange.offset=lo*3;  ic.updateRange.count=(hi-lo+1)*3;  ic.needsUpdate=true;
+    }
+  }
+}
+
+function playBoom(){
+  if(!audioCtx) return;
+  const t=audioCtx.currentTime;
+  const len=Math.floor(audioCtx.sampleRate*1.2);
+  const buf=audioCtx.createBuffer(1,len,audioCtx.sampleRate);
+  const ch=buf.getChannelData(0);
+  for(let i=0;i<len;i++) ch[i]=(Math.random()*2-1)*Math.pow(1-i/len,3);
+  const src=audioCtx.createBufferSource(); src.buffer=buf;
+  const lp=audioCtx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=900;
+  const g=audioCtx.createGain(); g.gain.value=1.2;
+  src.connect(lp); lp.connect(g); g.connect(audioCtx.destination);
+  src.start(t);
+}
+
+function explode(x,z){
+  clearGrass(x,z,3.0);
+  // вспышка
+  const fl=new THREE.Mesh(flashGeo,
+    new THREE.MeshBasicMaterial({color:0xfff3c4,transparent:true,opacity:1,depthWrite:false,blending:THREE.AdditiveBlending}));
+  fl.position.set(x,0.6,z); scene.add(fl); flashes.push({m:fl,t:0,kind:'flash'});
+  // ударная волна по земле
+  const ring=new THREE.Mesh(ringGeo,
+    new THREE.MeshBasicMaterial({color:0xffe7a0,transparent:true,opacity:0.9,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide}));
+  ring.rotation.x=-Math.PI/2; ring.position.set(x,0.06,z); scene.add(ring); flashes.push({m:ring,t:0,kind:'ring'});
+  // искры
+  for(let i=0;i<45;i++){
+    const a=Math.random()*Math.PI*2, up=0.4+Math.random()*1.1, sp=5+Math.random()*7;
+    spawnSpark(x,0.25,z, Math.cos(a)*sp, up*sp, Math.sin(a)*sp);
+  }
+  // дым
+  for(let i=0;i<16;i++){
+    const p=smokeP[smokeIdx]; smokeIdx=(smokeIdx+1)%SMOKE_N;
+    const a=Math.random()*Math.PI*2, r=Math.random()*1.5;
+    p.alive=true; p.life=p.max=2.6+Math.random()*1.2;
+    p.x=x+Math.cos(a)*r; p.y=0.5+Math.random()*0.4; p.z=z+Math.sin(a)*r;
+    p.vx=Math.cos(a)*(1+Math.random()*1.5); p.vz=Math.sin(a)*(1+Math.random()*1.5); p.vy=0.8+Math.random()*0.6;
+    p.size=0.7+Math.random()*0.5;
+  }
+  emitFire(x,z,40,1.6,2.0);
+  fireSrc.push({x,z,t:0});
+  shake=0.18;
+  playBoom();
+}
+
+function throwGrenade(){
+  if(tool!=='grenade' || grenades<=0) return;
+  initAudio();
+  grenades--;
+  const fX=Math.sin(heading), fZ=Math.cos(heading);
+  const rX=-fZ, rZ=fX;
+  const cP=Math.cos(pitch), sP=Math.sin(pitch);
+  const sp=15;
+  const sx=px+fX*0.35+rX*0.1, sy=1.2, sz=pz+fZ*0.35+rZ*0.1;
+  const g=buildGrenade();
+  g.position.set(sx,sy,sz); scene.add(g);
+  grenadesFlying.push({g, x:sx, y:sy, z:sz, vx:fX*cP*sp, vy:sP*sp+4, vz:fZ*cP*sp, t:0});
+  if(grenades<=0) setTool('mower'); else renderShop();
+}
+
 function setTool(t){
   tool=t;
+  mowing=false; mowBtn.classList.remove('on');
   mower.visible = t==='mower';
   flameGroup.visible = t==='flame';
-  mowBtn.textContent = t==='flame' ? 'ОГОНЬ' : 'КОСИТЬ';
+  scytheArm.visible = t==='scythe';
+  grenHand.visible = t==='grenade';
+  mowBtn.textContent = t==='flame' ? 'ОГОНЬ' : (t==='grenade' ? 'БРОСИТЬ' : (t==='scythe' ? 'ВЗМАХ' : 'КОСИТЬ'));
   renderShop();
 }
 
 // ================= ЗВУК =================
-let audioCtx=null, engGain=null, engOsc=null, engOsc2=null, engFilter=null, cutGain=null;
+let audioCtx=null, masterG=null, engGain=null, engOsc=null, engOsc2=null, engFilter=null, engBand=null, engLfo=null, cutGain=null, noiseBuf=null, nextWhip=0;
 function initAudio(){
   if(audioCtx){ if(audioCtx.state==='suspended') audioCtx.resume(); return; }
   try{
     audioCtx=new (window.AudioContext||window.webkitAudioContext)();
-    const master=audioCtx.createGain(); master.gain.value=0.9; master.connect(audioCtx.destination);
-    // Двигатель: два чуть расстроенных sawtooth/square, фильтр, и пульсация такта
-    engOsc=audioCtx.createOscillator(); engOsc.type='sawtooth'; engOsc.frequency.value=36;
-    engOsc2=audioCtx.createOscillator(); engOsc2.type='square'; engOsc2.frequency.value=36.6;
-    engFilter=audioCtx.createBiquadFilter(); engFilter.type='lowpass'; engFilter.frequency.value=260; engFilter.Q.value=2;
-    const pulse=audioCtx.createGain(); pulse.gain.value=0.7;
-    const lfo=audioCtx.createOscillator(); lfo.type='sine'; lfo.frequency.value=21;
-    const lfoGain=audioCtx.createGain(); lfoGain.gain.value=0.3;
-    lfo.connect(lfoGain); lfoGain.connect(pulse.gain);
+    masterG=audioCtx.createGain(); masterG.gain.value=0.85; masterG.connect(audioCtx.destination);
+    // Двигатель: два расстроенных пилообразных сигнала, богатые гармоники
+    engOsc=audioCtx.createOscillator(); engOsc.type='sawtooth'; engOsc.frequency.value=50;
+    engOsc2=audioCtx.createOscillator(); engOsc2.type='square'; engOsc2.frequency.value=50.5;
+    engFilter=audioCtx.createBiquadFilter(); engFilter.type='lowpass'; engFilter.frequency.value=500; engFilter.Q.value=1.5;
+    // средний диапазон «рокот» вокруг 400 Гц: именно он делает звук мотора громким и узнаваемым
+    engBand=audioCtx.createBiquadFilter(); engBand.type='bandpass'; engBand.frequency.value=420; engBand.Q.value=0.9;
+    const bandGain=audioCtx.createGain(); bandGain.gain.value=1.1;
+    // пульсация такта двигателя
+    const pulse=audioCtx.createGain(); pulse.gain.value=0.75;
+    engLfo=audioCtx.createOscillator(); engLfo.type='sine'; engLfo.frequency.value=25;
+    const lfoGain=audioCtx.createGain(); lfoGain.gain.value=0.25;
+    engLfo.connect(lfoGain); lfoGain.connect(pulse.gain);
     engGain=audioCtx.createGain(); engGain.gain.value=0;
     engOsc.connect(engFilter); engOsc2.connect(engFilter);
-    engFilter.connect(pulse); pulse.connect(engGain); engGain.connect(master);
-    // Срез травы: полосовой шум («шшш»)
-    const buf=audioCtx.createBuffer(1, audioCtx.sampleRate*2, audioCtx.sampleRate);
-    const ch=buf.getChannelData(0);
+    engFilter.connect(pulse); pulse.connect(engGain);
+    engFilter.connect(engBand); engBand.connect(bandGain); bandGain.connect(engGain);
+    engGain.connect(masterG);
+    // шум: шуршание среза травы (непрерывное)
+    noiseBuf=audioCtx.createBuffer(1, audioCtx.sampleRate*2, audioCtx.sampleRate);
+    const ch=noiseBuf.getChannelData(0);
     for(let i=0;i<ch.length;i++) ch[i]=Math.random()*2-1;
-    const noise=audioCtx.createBufferSource(); noise.buffer=buf; noise.loop=true;
-    const cutFilter=audioCtx.createBiquadFilter(); cutFilter.type='bandpass'; cutFilter.frequency.value=1200; cutFilter.Q.value=1.2;
+    const noise=audioCtx.createBufferSource(); noise.buffer=noiseBuf; noise.loop=true;
+    const cutFilter=audioCtx.createBiquadFilter(); cutFilter.type='bandpass'; cutFilter.frequency.value=1800; cutFilter.Q.value=0.8;
     cutGain=audioCtx.createGain(); cutGain.gain.value=0;
-    noise.connect(cutFilter); cutFilter.connect(cutGain); cutGain.connect(master);
-    engOsc.start(); engOsc2.start(); lfo.start(); noise.start();
+    noise.connect(cutFilter); cutFilter.connect(cutGain); cutGain.connect(masterG);
+    engOsc.start(); engOsc2.start(); engLfo.start(); noise.start();
+    nextWhip=0;
   }catch(e){ audioCtx=null; }
+}
+// щелчок лески о траву: короткий всплеск шума в верхних средних
+function playWhip(t, vol){
+  const src=audioCtx.createBufferSource(); src.buffer=noiseBuf;
+  const bp=audioCtx.createBiquadFilter(); bp.type='bandpass';
+  bp.frequency.value=1800+Math.random()*1800; bp.Q.value=1.2;
+  const g=audioCtx.createGain();
+  const dur=0.05+Math.random()*0.04;
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(vol,t+0.004);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  src.connect(bp); bp.connect(g); g.connect(masterG);
+  src.start(t, Math.random()*1.5, dur+0.02);
 }
 
 // ================= ВВОД =================
@@ -944,6 +1221,8 @@ const mowBtn=document.getElementById('mow');
 let mowing=false;
 mowBtn.addEventListener('pointerdown',e=>{
   e.preventDefault(); initAudio();
+  if(tool==='grenade'){ throwGrenade(); return; }
+  if(tool==='scythe'){ if(scytheSwingT<0 && scytheCool<=0) scytheSwingT=0; return; }
   mowing=true; mowBtn.classList.add('on');
   mowBtn.setPointerCapture(e.pointerId);
 });
@@ -974,7 +1253,7 @@ const keys={};
 addEventListener('keydown',e=>{
   const k=e.key.toLowerCase();
   keys[k]=true;
-  if(k===' '){ initAudio(); mowing=true; mowBtn.classList.add('on'); }
+  if(k===' '){ initAudio(); if(tool==='grenade'){ if(!e.repeat) throwGrenade(); } else if(tool==='scythe'){ if(!e.repeat && scytheSwingT<0 && scytheCool<=0) scytheSwingT=0; } else { mowing=true; mowBtn.classList.add('on'); } }
   if(k.startsWith('arrow')||k===' ') e.preventDefault();
 });
 addEventListener('keyup',e=>{
@@ -1005,7 +1284,7 @@ function mowAt(cx0,cz0,cutR){
           if(d.cut[i]||d.burnt[i]) continue;
           const dx=d.x[i]-cx0, dz=d.z[i]-cz0;
           if(dx*dx+dz*dz>cutR2) continue;
-          d.cut[i]=1; cutTotal++; coins++; d.bits[i>>3]|=(1<<(i&7));
+          d.cut[i]=1; cutTotal++; coins++; cutsFrame++; d.bits[i>>3]|=(1<<(i&7));
           writeBlade(d,i,d.mesh);
           if(i<lo) lo=i;
           if(i>hi) hi=i;
@@ -1020,7 +1299,7 @@ function mowAt(cx0,cz0,cutR){
         }
       }
     }
-    if(hi>=0){
+    if(hi>=0 && d.mesh){
       const im=d.mesh.instanceMatrix, ic=d.mesh.instanceColor;
       im.updateRange.offset=lo*16; im.updateRange.count=(hi-lo+1)*16; im.needsUpdate=true;
       ic.updateRange.offset=lo*3;  ic.updateRange.count=(hi-lo+1)*3;  ic.needsUpdate=true;
@@ -1030,10 +1309,36 @@ function mowAt(cx0,cz0,cutR){
 
 // ================= МАГАЗИН =================
 const PRICE_FLAME=10000;
+const PRICE_GRENADE=5000;
+const PRICE_LINE=15000;
+let bigLine=false;                       // большая леска куплена
+let grenades=0;
 const shopEl=document.getElementById('shop');
 const balEl=document.getElementById('bal');
 function renderShop(){
   balEl.textContent=coins.toLocaleString('ru-RU');
+  renderTrials();
+  const lb=document.getElementById('actLineBuy');
+  document.getElementById('lineInfo').textContent='Ширина среза: '+(bigLine?'большая':'обычная');
+  lb.textContent = bigLine ? 'Куплено' : 'Купить · '+PRICE_LINE.toLocaleString('ru-RU');
+  lb.disabled = bigLine || coins<PRICE_LINE;
+  const gb=document.getElementById('actGrenadeBuy'), gs=document.getElementById('actGrenadeSel');
+  document.getElementById('grenCount').textContent='В запасе: '+grenades;
+  gb.textContent='Купить · '+PRICE_GRENADE.toLocaleString('ru-RU');
+  gb.disabled = coins<PRICE_GRENADE;
+  gs.textContent = tool==='grenade' ? 'Выбрано' : 'Выбрать';
+  gs.className = 'act'+(tool==='grenade'?' sel':'');
+  gs.disabled = tool==='grenade' || grenades<=0;
+  const sb=document.getElementById('actScythe');
+  if(!owned.scythe){
+    sb.textContent='Купить · '+PRICE_SCYTHE.toLocaleString('ru-RU');
+    sb.className='act';
+    sb.disabled = coins<PRICE_SCYTHE;
+  } else {
+    sb.textContent = tool==='scythe' ? 'Выбрано' : 'Выбрать';
+    sb.className = 'act'+(tool==='scythe'?' sel':'');
+    sb.disabled = tool==='scythe';
+  }
   const mb=document.getElementById('actMower'), fb=document.getElementById('actFlame');
   mb.textContent = tool==='mower' ? 'Выбрано' : 'Выбрать';
   mb.className = 'act'+(tool==='mower'?' sel':'');
@@ -1052,12 +1357,69 @@ document.getElementById('shopBtn').addEventListener('click',()=>{ renderShop(); 
 document.getElementById('shopClose').addEventListener('click',()=>shopEl.classList.add('hidden'));
 shopEl.addEventListener('click',e=>{ if(e.target===shopEl) shopEl.classList.add('hidden'); });
 document.getElementById('actMower').addEventListener('click',()=>setTool('mower'));
+document.getElementById('actGrenadeBuy').addEventListener('click',()=>{
+  if(coins>=PRICE_GRENADE){ coins-=PRICE_GRENADE; grenades++; }
+  renderShop();
+});
+document.getElementById('actGrenadeSel').addEventListener('click',()=>{
+  if(grenades>0){ setTool('grenade'); shopEl.classList.add('hidden'); }
+});
+document.getElementById('actMowerInfo').addEventListener('click',()=>{
+  const r=document.getElementById('rowLine');
+  r.style.display = r.style.display==='none' ? '' : 'none';
+});
+document.getElementById('actLineBuy').addEventListener('click',()=>{
+  if(!bigLine && coins>=PRICE_LINE){ coins-=PRICE_LINE; bigLine=true; }
+  renderShop();
+});
+document.getElementById('actScythe').addEventListener('click',()=>{
+  if(!owned.scythe){
+    if(coins>=PRICE_SCYTHE){ coins-=PRICE_SCYTHE; owned.scythe=true; setTool('scythe'); }
+  } else setTool('scythe');
+  renderShop();
+});
 document.getElementById('actFlame').addEventListener('click',()=>{
   if(!owned.flame){
     if(coins>=PRICE_FLAME){ coins-=PRICE_FLAME; owned.flame=true; setTool('flame'); }
   } else setTool('flame');
   renderShop();
 });
+
+// ---- пробный режим: на 30 секунд можно взять непокупленную вещь, один раз на вещь ----
+let trial=null;                                  // {name, left}
+const trialUsed={scythe:false, flame:false};
+const trialItems={scythe:'Коса', flame:'Огнемёт'};
+const trialEl=document.getElementById('trial');
+const trialBtns={scythe:document.getElementById('trialScythe'), flame:document.getElementById('trialFlame')};
+function renderTrials(){
+  for(const k of ['scythe','flame']){
+    const b=trialBtns[k];
+    if(owned[k]){ b.style.display='none'; continue; }
+    b.style.display='';
+    b.className='act';
+    if(trial && trial.name===k){
+      b.textContent='Взять · '+Math.max(0,Math.ceil(trial.left))+' с';
+      b.disabled=false;
+    } else if(trialUsed[k]){
+      b.textContent='Пробник был'; b.disabled=true;
+    } else {
+      b.textContent='30 с бесплатно'; b.disabled=!!trial;
+    }
+  }
+}
+function startTrial(k){
+  if(owned[k] || trialUsed[k] || trial) return;
+  trialUsed[k]=true;
+  trial={name:k, left:30};
+  shopEl.classList.add('hidden');
+  setTool(k);
+}
+for(const k of ['scythe','flame']){
+  trialBtns[k].addEventListener('click',()=>{
+    if(trial && trial.name===k){ setTool(k); shopEl.classList.add('hidden'); }
+    else startTrial(k);
+  });
+}
 
 let last=performance.now();
 let curCX=null, curCZ=null;
@@ -1071,6 +1433,17 @@ function frame(now){
   runJobs();
   tickFps(dt);
   tickGrass(dt);
+  if(trial){
+    trial.left -= dt;
+    trialEl.textContent='Проба: '+trialItems[trial.name]+' · '+Math.max(0,Math.ceil(trial.left))+' с';
+    trialEl.style.display='';
+    if(trial.left<=0){
+      const n=trial.name;
+      trial=null;
+      trialEl.style.display='none';
+      if(tool===n) setTool('mower');
+    }
+  }
 
   let ix=jx, iy=jy;
   if(keys.a||keys.arrowleft) ix-=1;
@@ -1112,17 +1485,51 @@ function frame(now){
 
   if(audioCtx && engOsc){
     const t=audioCtx.currentTime;
-    const rpm = mowing ? 48 + 6*mag : 36 + 4*mag;   // под нагрузкой обороты выше
+    // трава бьёт по леске и тормозит нож: нагрузка растёт с числом срезов за кадр
+    const cutTarget = mowing ? (0.25 + 0.75*Math.min(1,cutsFrame/120)) : 0;
+    cutLoad += (cutTarget-cutLoad)*Math.min(1,dt*8);
+    cutsFrame=0;
+    const rpm = (mowing ? 62 + 10*mag : 50 + 6*mag) - 7*cutLoad;   // обороты падают под нагрузкой
     engOsc.frequency.setTargetAtTime(rpm, t, 0.15);
-    engOsc2.frequency.setTargetAtTime(rpm*1.015, t, 0.15);
-    engFilter.frequency.setTargetAtTime(mowing?420:260, t, 0.2);
-    engGain.gain.setTargetAtTime(mowing?0.12:0.05, t, 0.15);
-    cutGain.gain.setTargetAtTime(mowing?0.04:0, t, 0.08);
+    engOsc2.frequency.setTargetAtTime(rpm*1.01, t, 0.15);
+    engLfo.frequency.setTargetAtTime(rpm/2, t, 0.15);
+    engFilter.frequency.setTargetAtTime((mowing?900:500) - 250*cutLoad, t, 0.2);
+    const mowerOn = tool==='mower';
+    engGain.gain.setTargetAtTime(mowerOn ? (mowing?0.5:0.18)*(1-0.4*cutLoad) : 0, t, 0.12);
+    cutGain.gain.setTargetAtTime(mowerOn && mowing ? 0.22 : (scytheSwingT>=0 ? 0.06 : 0), t, 0.08);
+    if(tool==='scythe' && scytheSwingT>=0 && t>=nextWhip){   // лёгкий шелест среза косой
+      playWhip(t+0.005, 0.07+Math.random()*0.05);
+      nextWhip = t + 0.12 + Math.random()*0.05;
+    }
+    if(mowerOn && mowing && t>=nextWhip){   // леска хлещет по траве
+      playWhip(t+0.005, 0.25+Math.random()*0.2);
+      nextWhip = t + 0.07 + Math.random()*0.06;
+    }
   }
 
   // огнемёт поворачивается за взглядом (по вертикали тоже)
   const cP=Math.cos(pitch), sP=Math.sin(pitch);
   flameGroup.rotation.x = -pitch;
+  scytheArm.rotation.x = -pitch;               // коса смотрит туда же, куда камера
+  if(scytheSwingT>=0){                          // медленный взмах: влево-вправо за 1.3 секунды
+    scytheSwingT += dt;
+    const ph=Math.min(1,scytheSwingT/0.9);
+    scytheSwing = 0.7*(0.5-0.5*Math.cos(Math.PI*ph));   // от центра вправо, срез только в эту сторону
+    if(!scytheHit && ph>=0.5){                  // один срез на взмах: в точке, куда лезвие пришло
+      scytheHit=true;
+      const d=1.1*Math.cos(pitch);
+      const fwX=Math.sin(heading), fwZ=Math.cos(heading);
+      const rgX=-fwZ, rgZ=fwX;
+      const cs=Math.cos(scytheSwing), sn=Math.sin(scytheSwing);
+      mowAt(px+fwX*d*cs+rgX*d*sn, pz+fwZ*d*cs+rgZ*d*sn, 0.9);
+    }
+    if(ph>=1){ scytheSwingT=-1; scytheCool=1.4; }
+  } else {
+    scytheSwing += (0-scytheSwing)*Math.min(1,dt*5);
+    scytheCool=Math.max(0,scytheCool-dt);
+    scytheHit=false;
+  }
+  scytheArm.rotation.y = scytheSwing;          // взмах в сторону покоса
   if(mowing){
     if(tool==='flame'){
       const aimX=fX*cP, aimY=sP, aimZ=fZ*cP;
@@ -1134,7 +1541,7 @@ function frame(now){
       }
       emitFlame(nozX,nozY,nozZ,aimX,aimY,aimZ);
     } else {
-      mowAt(px+fX*DECK_Z, pz+fZ*DECK_Z, LINE_R);
+      mowAt(px+fX*DECK_Z, pz+fZ*DECK_Z, bigLine ? 0.72 : LINE_R);
     }
   }
   if(triggerMesh) triggerMesh.position.y = -0.05 - (mowing&&tool==='flame' ? 0.008 : 0);
@@ -1149,18 +1556,113 @@ function frame(now){
 
   const cosP=Math.cos(pitch), sinP=Math.sin(pitch);
   camera.position.set(px+fX*0.06, 1.58+bob, pz+fZ*0.06);
+  if(shake>0){
+    camera.position.x+=(Math.random()-0.5)*shake;
+    camera.position.y+=(Math.random()-0.5)*shake;
+    camera.position.z+=(Math.random()-0.5)*shake;
+    shake=Math.max(0,shake-dt*0.9);
+  }
   camera.lookAt(
     camera.position.x + fX*cosP*6,
     camera.position.y + sinP*6,
     camera.position.z + fZ*cosP*6
   );
 
+  for(let i=grenadesFlying.length-1;i>=0;i--){
+    const q=grenadesFlying[i];
+    q.t+=dt; q.vy-=9.8*dt;
+    q.x+=q.vx*dt; q.y+=q.vy*dt; q.z+=q.vz*dt;
+    q.g.position.set(q.x,q.y,q.z);
+    q.g.rotation.x+=dt*9; q.g.rotation.z+=dt*5;
+    if(q.y<=0.05 || q.t>5){
+      explode(q.x,q.z);
+      scene.remove(q.g);
+      grenadesFlying.splice(i,1);
+    }
+  }
+  for(let i=fireSrc.length-1;i>=0;i--){
+    const fs=fireSrc[i]; fs.t+=dt;
+    if(fs.t>2.2){ fireSrc.splice(i,1); continue; }
+    emitFire(fs.x,fs.z,2,1.0,1.3);
+  }
+  for(let i=flashes.length-1;i>=0;i--){
+    const f=flashes[i];
+    f.t+=dt;
+    const k=f.t/(f.kind==='ring'?0.6:0.35);
+    f.m.scale.setScalar(f.kind==='ring' ? 0.5+k*3.2 : 1+k*4);
+    f.m.material.opacity=Math.max(0,(f.kind==='ring'?0.9:1)*(1-k));
+    if(k>=1){
+      scene.remove(f.m); f.m.material.dispose();
+      flashes.splice(i,1);
+    }
+  }
   updateBurning(dt);
   updateFire(dt);
   skyMat.uniforms.uTime.value=timeU.value;
   skyDome.position.copy(camera.position);
   renderer.render(scene,camera);
 }
+
+// ================= СОХРАНЕНИЕ =================
+const SAVE_KEY='kosilka-save-v1';
+let resetting=false;                          // при сбросе не даём сохранить старое состояние обратно
+function bytesToB64(arr){
+  let bin=''; for(let i=0;i<arr.length;i++) bin+=String.fromCharCode(arr[i]);
+  return btoa(bin);
+}
+function b64ToBytes(str){
+  const bin=atob(str); const arr=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i);
+  return arr;
+}
+function saveGame(){
+  if(resetting) return;
+  try{
+    const cuts={}, burns={};
+    for(const [k,b] of cutStore){ if(b.some(v=>v)) cuts[k]=bytesToB64(b); }
+    for(const [k,b] of burnStore){ if(b.some(v=>v)) burns[k]=bytesToB64(b); }
+    const data={v:1, tool, coins, owned, grenades, bigLine, trialUsed, cutTotal, cuts, burns};
+    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+  }catch(e){}
+}
+function loadGame(){
+  let raw=null;
+  try{ raw=localStorage.getItem(SAVE_KEY); }catch(e){}
+  if(!raw) return;
+  try{
+    const d=JSON.parse(raw);
+    if(d.v!==1) return;
+    coins=d.coins|0; grenades=d.grenades|0; bigLine=!!d.bigLine; cutTotal=d.cutTotal|0;
+    Object.assign(owned, d.owned||{});
+    Object.assign(trialUsed, d.trialUsed||{});
+    for(const k in (d.cuts||{})) cutStore.set(k, b64ToBytes(d.cuts[k]));
+    for(const k in (d.burns||{})) burnStore.set(k, b64ToBytes(d.burns[k]));
+    let t=d.tool||'mower';
+    if((t==='grenade' && grenades<=0) || (t==='scythe' && !owned.scythe) || (t==='flame' && !owned.flame)) t='mower';
+    setTool(t);
+  }catch(e){}
+}
+loadGame();
+window.addEventListener('pagehide', saveGame);
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='hidden') saveGame(); });
+setInterval(saveGame, 10000);
+
+const resetBtn=document.getElementById('resetBtn');
+function placeReset(){
+  const r=document.getElementById('shopBtn').getBoundingClientRect();
+  resetBtn.style.left=(r.right+10)+'px';
+  resetBtn.style.top=(r.top+r.height/2-16)+'px';
+}
+placeReset();
+window.addEventListener('resize',placeReset);
+const resetModal=document.getElementById('resetModal');
+resetBtn.addEventListener('click',()=>{ resetModal.style.display='flex'; });
+document.getElementById('resetNo').addEventListener('click',()=>{ resetModal.style.display='none'; });
+document.getElementById('resetYes').addEventListener('click',()=>{
+  resetting=true;
+  try{ localStorage.removeItem(SAVE_KEY); }catch(e){}
+  location.reload();
+});
 
 updateWorld(0,0);
 requestAnimationFrame(frame);
